@@ -258,3 +258,7 @@ venv/
 # Operating system
 .DS_Store
 Thumbs.db
+
+infrastructure/hive/*.jar
+
+.venv/
