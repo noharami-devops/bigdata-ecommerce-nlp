@@ -1,8 +1,8 @@
-
 name: bigdata-ecommerce
 
 services:
 
+  # HADOOP NAMENODE
   namenode:
     image: apache/hadoop:3.4.1
     container_name: bigdata-namenode
@@ -30,6 +30,7 @@ services:
     networks:
       - bigdata-network
 
+  # HADOOP DATANODE
   datanode:
     image: apache/hadoop:3.4.1
     container_name: bigdata-datanode
@@ -55,6 +56,7 @@ services:
     networks:
       - bigdata-network
 
+  # APACHE KAFKA KRAFT
   kafka:
     image: apache/kafka:3.9.1
     container_name: bigdata-kafka
@@ -85,10 +87,76 @@ services:
     networks:
       - bigdata-network
 
+  # APACHE SPARK MASTER
+  spark-master:
+    image: spark:3.5.5-scala2.12-java17-python3-ubuntu
+    container_name: bigdata-spark-master
+    hostname: spark-master
+    user: root
+    entrypoint: ["/opt/spark/bin/spark-class"]
+    command:
+      - org.apache.spark.deploy.master.Master
+      - --host
+      - spark-master
+      - --port
+      - "7077"
+      - --webui-port
+      - "8080"
+    environment:
+      SPARK_DAEMON_MEMORY: "512m"
+      HADOOP_CONF_DIR: /opt/hadoop-conf
+      PYSPARK_PYTHON: python3
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:7077:7077"
+      - "127.0.0.1:4040:4040"
+    volumes:
+      - ./infrastructure/hadoop:/opt/hadoop-conf:ro
+      - ./ingestion:/app/ingestion
+      - ./processing:/app/processing
+      - ./ml:/app/ml
+      - ./streaming:/app/streaming
+      - ./analytics:/app/analytics
+      - ./data:/app/data
+      - ./tests:/app/tests
+    mem_limit: 2300m
+    networks:
+      - bigdata-network
+
+  # APACHE SPARK WORKER
+  spark-worker:
+    image: spark:3.5.5-scala2.12-java17-python3-ubuntu
+    container_name: bigdata-spark-worker
+    hostname: spark-worker
+    user: root
+    entrypoint: ["/opt/spark/bin/spark-class"]
+    command:
+      - org.apache.spark.deploy.worker.Worker
+      - spark://spark-master:7077
+    environment:
+      SPARK_WORKER_CORES: "2"
+      SPARK_WORKER_MEMORY: "1g"
+      SPARK_WORKER_WEBUI_PORT: "8081"
+      SPARK_DAEMON_MEMORY: "512m"
+      HADOOP_CONF_DIR: /opt/hadoop-conf
+      PYSPARK_PYTHON: python3
+    ports:
+      - "127.0.0.1:8081:8081"
+    volumes:
+      - ./infrastructure/hadoop:/opt/hadoop-conf:ro
+      - ./data:/app/data
+    depends_on:
+      - spark-master
+    mem_limit: 2300m
+    networks:
+      - bigdata-network
+
+# DOCKER NETWORK
 networks:
   bigdata-network:
     driver: bridge
 
+# PERSISTENT VOLUMES
 volumes:
   namenode-data:
   datanode-data:
