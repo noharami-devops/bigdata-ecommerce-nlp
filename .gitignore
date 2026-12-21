@@ -260,3 +260,5 @@ venv/
 Thumbs.db
 
 infrastructure/hive/*.jar
+
+.venv/
